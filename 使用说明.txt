@@ -1,4 +1,4 @@
-Angerona 1.2.0  |  Offline document redaction
+Angerona 1.2.1  |  Offline document redaction
 
 One installer per operating system and CPU architecture. Interface languages and OCR resources are included. No account, runtime download or internet connection is needed.
 
@@ -11,7 +11,7 @@ Install the Windows x64 or ARM64 setup file for your processor. On macOS 13 or n
 5. Inspect the exported file before sharing it. The detectors may miss information, especially handwriting, poorly scanned text, rare scripts and implicit confidential terms. The bundled models do not cover every language equally. This tool cannot guarantee anonymity.
 
 中文使用说明
-Angerona 1.2.0（安格罗娜）　｜　本地文件脱敏
+Angerona 1.2.1（安格罗娜）　｜　本地文件脱敏
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 一、选择安装包

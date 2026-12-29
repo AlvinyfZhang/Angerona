@@ -13,7 +13,7 @@ const testDir=fs.mkdtempSync(path.resolve('.build/verify-'))
 function verifyAsar(archive){
  const files=listPackage(archive)
  assert(!files.includes('/app/test.js'))
- assert.equal(JSON.parse(extractFile(archive,'package.json')).version,'1.2.0')
+ assert.equal(JSON.parse(extractFile(archive,'package.json')).version,'1.2.1')
  assert(files.includes('/app/messages.json'))
  assert.equal(JSON.parse(extractFile(archive,'package.json')).main,'app/main.cjs')
  const appFiles=fs.readdirSync('app',{recursive:true}).filter(f=>fs.statSync('app/'+f).isFile())

@@ -14,10 +14,10 @@ Angerona helps you prepare a reviewable copy of a contract, memo or proposal on 
 
 | System | Installer |
 | --- | --- |
-| macOS 13+ · Apple silicon | [Apple silicon DMG](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.2.0/Angerona-1.2.0-macOS-AppleSilicon.dmg) |
-| macOS 13+ · Intel | [Intel DMG](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.2.0/Angerona-1.2.0-macOS-Intel.dmg) |
-| Windows 10/11 · Intel or AMD | [x64 installer](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.2.0/Angerona-1.2.0-Windows-x64-Setup.exe) |
-| Windows 11 · ARM | [ARM64 installer](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.2.0/Angerona-1.2.0-Windows-arm64-Setup.exe) |
+| macOS 13+ · Apple silicon | [Apple silicon DMG](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.2.1/Angerona-1.2.1-macOS-AppleSilicon.dmg) |
+| macOS 13+ · Intel | [Intel DMG](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.2.1/Angerona-1.2.1-macOS-Intel.dmg) |
+| Windows 10/11 · Intel or AMD | [x64 installer](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.2.1/Angerona-1.2.1-Windows-x64-Setup.exe) |
+| Windows 11 · ARM | [ARM64 installer](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.2.1/Angerona-1.2.1-Windows-arm64-Setup.exe) |
 
 ## What the export retains
 

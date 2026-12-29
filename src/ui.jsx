@@ -224,7 +224,7 @@ function Modal({mode,close,add}){
  {mode==='paste'?<><textarea autoFocus className="pasted" placeholder={t('pasteHint')} value={value} onChange={e=>setValue(e.target.value)}/><button className="primary" disabled={!value.trim()} onClick={()=>{close();add([new File([value],t('pasted'))])}}>{t('start')}</button></>:<div className="help">
  {['1','2','3','4'].map(n=><React.Fragment key={n}><h4>{t('step'+n)}</h4><p>{t('guide'+n)}</p>{n==='1'&&<p>{t('ocrInfo')}</p>}</React.Fragment>)}
  <p>{t('guide5')}</p><h4>{t('privacy')}</h4><p>{t('privacyNote')}</p>
- <div className="about"><img src={mark} alt=""/><div><b>{t('brand')} 1.2.0</b><p>{t('myth')}</p></div></div></div>}
+ <div className="about"><img src={mark} alt=""/><div><b>{t('brand')} 1.2.1</b><p>{t('myth')}</p></div></div></div>}
  </section></div>
 }
 function App(){
