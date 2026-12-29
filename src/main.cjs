@@ -63,9 +63,7 @@ function refreshMenu(){
 }
 if(primary)app.whenReady().then(async()=>{
  if(process.platform==='darwin'&&automation)app.dock.hide()
- if(process.platform==='darwin'&&app.isPackaged&&!automation){
-  app.dock.setIcon(path.join(process.resourcesPath,'icon.icns'))
- }
+ // macOS uses the signed bundle icon for the Dock.
  const file=path.join(app.getPath('userData'),'language.txt')
  try{
   const stored=(await fs.readFile(file,'utf8')).trim()

@@ -9,7 +9,7 @@ if(!fs.existsSync('app/ui.js')||fs.readdirSync('app').some(s=>/^test.*\.js$/.tes
 process.env.CSC_IDENTITY_AUTO_DISCOVERY='false'
 const targets=process.argv.slice(2)
 const config={
- appId:'io.github.alvinyfzhang.angerona.redaction',productName:'Angerona',buildVersion:'1.1.0.2',electronVersion:'45.8.2',electronDist:fs.existsSync(cache+'/electron-v45.8.2-darwin-arm64.zip')?cache:undefined,
+ appId:'io.github.alvinyfzhang.angerona.redaction',productName:'Angerona',buildVersion:'1.1.0.3',electronVersion:'45.8.2',electronDist:fs.existsSync(cache+'/electron-v45.8.2-darwin-arm64.zip')?cache:undefined,
  directories:{output:out},files:['app/**','package.json','!**/*.map'],asar:true,npmRebuild:false,
  electronLanguages:['zh-CN','zh-TW','en-US','zh_CN','zh_TW','en'],
  compression:'normal',
