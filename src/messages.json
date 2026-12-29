@@ -103,7 +103,7 @@
   "guide5": ["Choose a new filename. Existing files cannot be overwritten. ZIP exports contain only files that opened successfully. Always check the exported copy before sharing.", "导出文件使用中性名称，不能覆盖已有文件。批量 ZIP 只收录已成功解析的文件。请打开最终副本再核对，确认后再分享。", "請使用新檔名，不可覆寫已有檔案。批次 ZIP 只包含成功讀取的檔案。分享前請開啟最終副本再次核對。"],
   "privacy": ["Privacy and language", "本地处理与语言偏好", "本機處理與語言偏好"],
   "privacyNote": ["Files are processed locally. Clearing the workspace or quitting removes the current tasks. Angerona remembers only the display language. Switching languages keeps your selections and does not translate documents. Clipboard history, backups and folder sync follow your system settings.", "文件只在本机处理。退出应用或清空列表会移除当前任务。软件只记住界面语言，切换语言保留复核选择，不翻译原文。剪贴板历史、备份和目录同步由系统设置管理。", "檔案只在本機處理。結束程式或清空清單會移除目前工作。軟體只記住介面語言，切換時保留檢閱選項，不翻譯原文。剪貼簿記錄、備份和資料夾同步由系統設定管理。"],
-  "myth": ["Pliny the Elder describes Angerona with a seal over her lips. A fine gold line follows the closed lips of her profile in the icon.", "老普林尼记载，安格罗娜的神像唇上覆有封带。图标用沿唇形收拢的金色细线，表现她守口如瓶的形象。", "老普林尼記載，安格羅娜的神像唇上覆有封帶。圖示以沿唇形收攏的金色細線，表現她守口如瓶的形象。"],
+  "myth": ["Pliny the Elder describes Angerona with a seal over her lips. In the icon, a gold band follows her cheek and covers her mouth, a sign of discretion.", "老普林尼记载，安格罗娜的神像唇上覆有封带。侧面像上的金色覆带沿面颊绕至唇前，象征保密。", "老普林尼記載，安格羅娜的神像唇上覆有封帶。側面像上的金色覆帶沿面頰繞至唇前，象徵保密。"],
   "waiting": ["Waiting", "等待处理", "等待處理"],
   "fallback": ["Cannot read this file. Check the format or save a new copy.", "文件无法读取，请检查格式或重新另存为副本", "無法讀取檔案，請檢查格式或另存副本"],
   "saved": ["Saved {0} copies", "已保存 {0} 份脱敏副本", "已儲存 {0} 份副本"],

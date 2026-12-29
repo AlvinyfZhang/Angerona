@@ -6,7 +6,9 @@ const languages=['en','zh-CN','zh-TW']
 let language='en'
 const text=key=>messages[key][languages.indexOf(language)]
 const origin='angerona://app/'
-const testing=!app.isPackaged&&process.env.ANGERONA_TEST==='1'
+const automation=process.env.ANGERONA_TEST==='1'
+const testing=!app.isPackaged&&automation
+if(process.platform==='darwin'&&automation)app.setActivationPolicy('accessory')
 if(testing)app.setPath('userData',path.resolve('.build/test-angerona'))
 app.setName('Angerona')
 app.commandLine.appendSwitch('disable-background-networking')
@@ -19,7 +21,18 @@ app.commandLine.appendSwitch('disable-features','Translate,MediaRouter,Optimizat
 protocol.registerSchemesAsPrivileged([{scheme:'angerona',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,stream:true,codeCache:false}}])
 const types={html:'text/html',css:'text/css',js:'text/javascript',mjs:'text/javascript',png:'image/png',svg:'image/svg+xml',txt:'text/plain',wasm:'application/wasm'}
 let win
+const primary=app.requestSingleInstanceLock()
+if(!primary)app.quit()
+function bringForward(){
+ if(!win||win.isDestroyed()||automation)return
+ if(win.isMinimized())win.restore()
+ win.show()
+ win.focus()
+}
+if(primary)app.on('second-instance',bringForward)
 function openApp(){
+ if(win&&!win.isDestroyed()){bringForward();return}
+
  const ses=session.fromPartition('memory',{cache:false})
  ses.setPermissionCheckHandler(()=>false)
  ses.setPermissionRequestHandler((_wc,_p,cb)=>cb(false))
@@ -36,7 +49,7 @@ function openApp(){
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
  win.webContents.on('will-navigate',event=>event.preventDefault())
  win.webContents.on('will-attach-webview',event=>event.preventDefault())
- win.once('ready-to-show',()=>{if(!testing)win.show()})
+ win.once('ready-to-show',bringForward)
  win.on('closed',()=>win=null)
  win.loadURL(origin+'index.html')
 }
@@ -48,7 +61,11 @@ function refreshMenu(){
    {label:text('window'),submenu:[item('minimize'),item('togglefullscreen','maximize'),item('close')]}
  ]):null)
 }
-app.whenReady().then(async()=>{
+if(primary)app.whenReady().then(async()=>{
+ if(process.platform==='darwin'&&automation)app.dock.hide()
+ if(process.platform==='darwin'&&app.isPackaged&&!automation){
+  app.dock.setIcon(path.join(process.resourcesPath,'icon.icns'))
+ }
  const file=path.join(app.getPath('userData'),'language.txt')
  try{
   const stored=(await fs.readFile(file,'utf8')).trim()
@@ -76,6 +93,6 @@ app.whenReady().then(async()=>{
   }catch(e){return e.code==='EEXIST'?'exists':'error'}
  })
  openApp()
- app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)openApp()})
+ app.on('activate',()=>{if(!win||win.isDestroyed())openApp();else bringForward()})
 })
 app.on('window-all-closed',()=>app.quit())

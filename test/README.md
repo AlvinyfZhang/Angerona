@@ -23,6 +23,7 @@ After packaging, check the program directory and run launch tests for the approp
 
 ```sh
 node scripts/verify-release.mjs
+node test/single-instance.mjs arm64
 node test/packaged.mjs arm64
 node test/save-packaged.mjs arm64
 node test/packaged.mjs x64

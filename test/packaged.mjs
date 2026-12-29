@@ -6,7 +6,7 @@ const architecture=process.argv[2]||'arm64'
 const executablePath=path.resolve('.build/release/'+architecture+'/disk/Angerona.app/Contents/MacOS/Angerona')
 const dir=path.resolve('.build/test-release-'+architecture)
 fs.mkdirSync(dir,{recursive:true})
-const app=await electron.launch({executablePath,args:['--user-data-dir='+dir],timeout:95000})
+const app=await electron.launch({executablePath,env:{...process.env,ANGERONA_TEST:'1'},args:['--user-data-dir='+dir],timeout:95000})
 try{
  const page=await app.firstWindow()
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].hide())
