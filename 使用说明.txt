@@ -1,0 +1,58 @@
+Angerona 1.1.0  |  Offline document redaction
+
+One installer per operating system and CPU architecture. Interface languages and OCR resources are included. No account, runtime download or internet connection is needed.
+
+Install the Windows x64 or ARM64 setup file for your processor. On macOS 13 or newer, open the Apple Silicon or Intel disk image and drag Angerona into Applications. The Windows installers are unsigned. The Mac apps are signed locally and have not been notarized by Apple. Verify the source and checksums before installing. Managed devices may block these applications.
+
+1. Choose English, 简体中文 or 繁體中文 in the top-right language menu. This setting is saved. Changing it leaves the document, selections and masks intact.
+2. Leave OCR language on Auto-detect or choose a specific language or script before importing. This choice is independent of the interface. Reopen the original to retry OCR. The language estimate is only a hint.
+3. Drop files, paste text or try the sample agreement. Check categories, deselect false matches and add exact terms. Review every page and embedded image. Draw masks over missed content, or cover a whole page if necessary.
+4. Export a new copy or ZIP. Each file must be 120 MB or less. PDFs become image-only PDFs. Images become PNG or multipage PDF. Editable Office exports remove metadata, revisions, hidden sheets, comments and complex objects. Formulas become cached values or placeholders. Digital signatures will not be valid on the new copy.
+5. Inspect the exported file before sharing it. The detectors may miss information, especially handwriting, poorly scanned text, rare scripts and implicit confidential terms. The bundled models do not cover every language equally. This tool cannot guarantee anonymity.
+
+中文使用说明
+Angerona 1.1.0（安格罗娜）　｜　本地文件脱敏
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+一、选择安装包
+
+每台电脑只需一个安装包。运行环境、多语言实体识别模型和 OCR 资源均在包内。使用时无需联网、账号、Python、Office 或其他独立软件。
+
+• Windows 10 / 11，Intel 或 AMD 的 64 位电脑使用 Windows-x64-Setup.exe。Windows 11 的 ARM 电脑使用 Windows-arm64-Setup.exe。可在「设置 → 系统 → 系统信息」查看系统类型。双击对应的安装程序，按当前用户安装。之后可从开始菜单或桌面打开「Angerona」。
+• macOS 13 及以上。在苹果菜单「关于本机」查看芯片。M 系列选择 macOS-AppleSilicon.dmg，Intel 处理器选择 macOS-Intel.dmg。打开磁盘映像，把「Angerona」拖到 Applications 文件夹，从「应用程序」启动。
+• Windows 版没有发布者证书，Mac 版只有本地临时签名，未经过 Apple 开发者签名和公证。系统可能提示未知来源，受管理的电脑可能阻止运行。先核实来源与校验值。遇到阻止时请遵循所在组织的安全要求，不要关闭系统防护。
+
+二、语言与识别范围
+
+首次启动显示英文。右上角的语言菜单可在 English、简体中文和繁體中文之间切换，界面名称分别为 Angerona、安格罗娜和安格羅娜。无需重启。仅保存界面语言偏好，当前文件、识别结果和手动画框不因切换而重置。
+
+旁边的 OCR language 用于新导入的扫描件、图片和内嵌图片。默认自动判断文字体系。可手动选择语言、竖排变体或文字体系。混合语言、短文、旋转和低对比度可能导致误判。可指定识别语言后重新导入原件。中英文快速识别适合以中文为主的清晰印刷件。
+
+文字文件不按语言拒绝导入。UTF-8 是首选编码，其他编码采用自动检测，个别旧编码可能需要先转换。不同语言的人名、机构和地址识别质量不同。内置的 124 个语言及变体模型包括历史及竖排变体，另有 37 个文字体系模型和 1 个方向检测模型，不能据此推算支持的独立语言总数。没有训练数据的文字、未标注的商业秘密和手写签名可能识别不全。请人工核对，必要时使用补充敏感词、手动画框或整页遮盖。程序不翻译原文。
+
+三、处理一份文件
+
+1. 可以先点「试用示例合同」熟悉操作。拖入本机文件，或选择「粘贴文本」。可同时导入多份文件，软件会依次处理。
+2. 在「原文标记」检查高亮和黄色框。展开右侧类别并点击某一项，即可在预览中定位。取消勾选会保留相应原文。不同文件的选择互相独立。
+3. 合同主体简称、项目代号、价格底线和未公开的技术细节建议再检查一次。在正文中选中文字，或将词表粘到「补充敏感词」，一行一个，按回车添加。按原文精确匹配当前文件。换行、错别字和 OCR 误读会影响匹配。
+4. 在 PDF、扫描件、照片及内嵌图片中，用鼠标拖框补遮签名、印章、头像、证件照、条码或漏识别的文字。可以撤销最后一个框，也可在「手动遮盖」中删除指定框。请逐页检查，特别留意最后的签字页。印章识别会标出疑似红色区域和圆形轮廓，可能误选标志、漏掉浅印或异形章。
+5. 切换「脱敏预览」。默认给文字编号，便于辨认同一个主体在本文件中的多次出现。也可选「等长黑块」，按字符数替换，单处最多 120 个。图像区域会直接覆盖像素。默认遮盖整个命中的 OCR 文字框。取消整段遮盖后按字宽估计位置，务必放大复核。
+6. 点击「导出脱敏副本」，选一个新文件名。软件拒绝覆盖已有文件。批量导出 ZIP 按导入顺序对成功读取的文件编号，失败项不会包含在内。最后打开导出件检查内容、排版和遮盖边界，再决定是否外发。
+
+四、格式、保留内容与限制
+
+• DOCX、XLSX、PPTX 仍输出可编辑的同格式文件。预览以文字顺序和内嵌图片展示。段落、表格及常用样式尽量保留，替换文字长度可能影响换行和分页。原始属性、批注、删除修订、备注、外链和部分隐藏内容会被清理。图表、透视表、嵌入对象和复杂图形可能被移除。不能读取的矢量图或图片可能变为空白。原件不变。
+• XLSX 工作表改为中性名称，去除隐藏表、隐藏行列和公式，保留公式缓存值。无缓存值时显示「〔公式已移除〕」。金额等数字经替换会变成文本。需要保留精确视觉布局的文档，建议先从 Office 导出 PDF 处理。
+• PDF 支持文字页、扫描页以及两者混排。按页面尺寸渲染并重建为图片型 PDF，不保留原始文字层、批注、附件、链接或原始属性。不可再按原文搜索，体积可能增加。表单、数字签名、图层等可能不再显示或失效。脱敏件不能代替签署原件。
+• PNG、JPEG、WebP、BMP、AVIF、单页 TIFF 输出静态 PNG。多页 TIFF 输出图片型 PDF。超大图片可能等比缩小，动图只处理单帧。HEIC、旧版 DOC / XLS / PPT、宏文档及加密文件请先在本机转换为支持的格式。
+• TXT、MD、CSV、TSV、LOG 支持常见 UTF-8、带字节序标记的 UTF-16、GB18030 文本，输出 UTF-8。CSV 与 TSV 会规范引号，并把疑似公式内容当作文本。
+• 单文件不超过 120 MB。PDF 最多 250 页，TIFF 最多 150 页。超大图、文档解压后过大、文本或单元格过多时请拆分。OCR 使用本机 CPU，大批扫描件需要较长时间。
+
+五、识别范围和保密注意事项
+
+• 个人与单位信息包括常见中文姓名、机构、地址、联系方式、邮箱、证件、税号、银行账户等。
+• 合同和商业信息包括合同与案件编号、项目名称、金额与中文大写、报价、比例、日期、期限，以及带明确字段的付款、验收、服务、技术及部分法律条款。
+• 技术信息包括常见 API Key、令牌、密码、私钥文本块、部分网络地址和二维码。程序不校验密钥是否有效。
+• 中文合同为重点优化场景。使用规则和小模型有误报、漏报可能，不能保证匿名化或发现所有商业秘密。请特别检查短名、行文中未标注的价格和日期、上下文可推断的信息、手写签名、人物照片、二维码、低清或歪斜图像、叠印及浅色章。
+• 文档在本机处理。程序不上传原件，不写出原文对照表，不保存工作区历史。清空列表或退出后会释放本次任务。本应用不控制操作系统的剪贴板、临时缓存、备份或云盘同步。涉及保密文件时，请使用受控的本地目录。
+• 软件依据本地副本运行，无静默更新。安装包和测试结果以随附版本为准。

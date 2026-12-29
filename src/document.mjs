@@ -1,0 +1,214 @@
+import {englishTags} from './international.mjs'
+import {guessLanguage} from './multilingual.mjs'
+import {detect as detectEncoding} from 'chardet'
+import {zipSync,strToU8} from 'fflate'
+import {readOffice,applyHeaders} from './office.mjs'
+import {readVisual,imageExt} from './visual.mjs'
+import {run} from './bridge.mjs'
+import {combine,detect,literalHits,shortNames,headerKind,normalize,categories} from './rules.mjs'
+const texts=['txt','md','csv','tsv','log']
+const office=['docx','xlsx','pptx']
+export const extensions=[...office,'pdf',...texts,...imageExt]
+function decode(bytes){
+ if(bytes[0]===0xff&&bytes[1]===0xfe)return new TextDecoder('utf-16le').decode(bytes)
+ if(bytes[0]===0xfe&&bytes[1]===0xff)return new TextDecoder('utf-16be').decode(bytes)
+ if(bytes.includes(0))throw Error('该文件不是受支持的纯文本')
+ try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{
+  const charset=detectEncoding(bytes.slice(0,100000))
+  for(const name of [charset,'gb18030','windows-1252']){
+    if(!name)continue
+    try{return new TextDecoder(name,{fatal:true}).decode(bytes)}catch{}
+  }
+  throw Error('该文件不是受支持的纯文本')
+ }
+}
+function csvRows(s,sep){
+ const rows=[];let row=[],str='',quoted=false
+ for(let i=0;i<s.length;i++){
+   let ch=s[i]
+   if(ch==='"'){
+     if(quoted&&s[i+1]==='"'){str+=ch;i++}
+     else if(quoted||!str)quoted=!quoted
+     else str+=ch
+   }else if(!quoted&&(ch===sep||ch==='\n'||ch==='\r')){
+     row.push(str);str=''
+     if(ch!==sep){rows.push(row);row=[];if(ch==='\r'&&s[i+1]==='\n')i++}
+   }else str+=ch
+ }
+ if(quoted)throw Error('CSV 引号没有配对，请先检查原表')
+ if(str||row.length)rows.push([...row,str])
+ return rows
+}
+function readText(doc,data,ext){
+ const text=decode(data)
+ if(text.length>1500000)throw Error('文本超过 150 万字，请拆分后再试')
+ const newline=text.includes('\r\n')?'\r\n':'\n'
+ if(['csv','tsv'].includes(ext)){
+   doc.kind='table'
+   const sep=ext==='tsv'?'\t':','
+   const rows=csvRows(text,sep).map((r,i)=>r.map((text,j)=>{
+     const block={text,section:'表格',where:'第 '+(i+1)+' 行 · 第 '+(j+1)+' 列',ref:(i+1)+' 行 '+(j+1)+' 列'}
+     doc.blocks.push(block);return block
+   }))
+   applyHeaders(rows.map(row=>row.map(b=>[b])))
+   doc.write=async()=>strToU8('\ufeff'+rows.map(row=>row.map(b=>{
+     let value=b.output
+     if(/^\s*[=+@-]/.test(value)&&!/^[-+]?\d+(\.\d+)?$/.test(value))value="'"+value
+     return '"'+value.replaceAll('"','""')+'"'
+   }).join(sep)).join(newline))
+ }else{
+   doc.kind='text'
+   doc.blocks=text.split(/\r\n|\r|\n/).map((text,i)=>({text,section:'正文',where:'第 '+(i+1)+' 行'}))
+   doc.write=async()=>strToU8(doc.blocks.map(b=>b.output).join(newline))
+ }
+}
+async function recognize(doc,status){
+ let count=0
+ const blocks=doc.blocks
+ for(const b of blocks){
+   b.model=[]
+   if((count+=b.text.length)>2200000||blocks.length>100000)throw Error('文本或单元格过多，请拆分后再试')
+ }
+ for(const multi of [false,true]){
+ let offset=0
+ while(offset<blocks.length){
+   let size=0,subset=[],map=[]
+   while(offset<blocks.length&&size<6000&&subset.length<260){
+     const b=blocks[offset++]
+     const eligible=multi?(/[\p{L}]/u.test(b.text)&&(!/\p{Script=Han}/u.test(b.text)||/[ぁ-ヿ]|[\p{Script=Latin}]{2,} [\p{Script=Latin}]{2,}/u.test(b.text))):/\p{Script=Han}/u.test(b.text)
+     if(!eligible||headerKind(b.text)||b.hint)continue
+     for(let pos=0;pos<b.text.length;pos+=1500){
+      subset.push(normalize(b.text.slice(pos,pos+1540)));map.push([b,pos])
+     }
+     size+=b.text.length
+   }
+   if(!subset.length)continue
+   status('分析人名与单位 · '+Math.floor(offset/blocks.length*100)+'%')
+   try{
+    const rows=await run(multi?'international':'ner',subset)
+    rows.forEach((row,i)=>{
+     const [b,pos]=map[i]
+     b.model.push(...row.map(h=>({...h,a:h.a+pos,b:h.b+pos})))
+    })
+   }catch(e){
+    if(e.message==='已取消')throw e
+    doc.warnings.add('本地实体模型未完成，已使用规则，请人工核对')
+    break
+   }
+ }
+ }
+}
+function baseRules(doc){
+ let key=false
+ const dict=new Map()
+ doc.blocks.forEach((b,index)=>{
+   const prev=doc.blocks[index-1]
+   if(prev&&prev.section===b.section&&!b.ref&&!b.hint&&b.text.length<120&&prev.text.trim().length<30&&(!b.page||prev.page===b.page)){
+    if(/[:：]\s*$/.test(prev.text)||b.ocr||prev.ocr)b.hint=headerKind(prev.text)
+   }
+   if(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(b.text))key=true
+   b.base=b.fields?[...b.fields]:[]
+   if(key&&b.text)b.base.push({a:0,b:b.text.length,k:'secret',via:'密钥块'})
+   if(/-----END [A-Z0-9 ]*PRIVATE KEY-----/.test(b.text))key=false
+   for(let i=0;i<b.text.length;i+=1300){
+    const found=detect(b.text.slice(i,i+1500),b.hint,b.model.filter(h=>h.a>=i&&h.b<=i+1500).map(h=>({...h,a:h.a-i,b:h.b-i})))
+    b.base.push(...found.map(h=>({...h,a:h.a+i,b:h.b+i})))
+   }
+   b.base=combine(b.base)
+   if(b.ocr)for(const r of b.regions){
+    if(!b.base.some(h=>h.a<r.b&&h.b>r.a)&&(r.confidence<.68||/[@©]|[+＋]?[\p{Nd}(). -]{9,}|[\p{L}.]{1,40}[:：]\s*\S/gu.test(r.text)))b.base.push({k:'uncertain',a:r.a,b:r.b,via:'incompleteOCR'})
+   }
+
+   for(const h of b.base){
+    const v=b.text.slice(h.a,h.b)
+    if(['person','org','project','secret','code','tax','email','id','phone','address','bank'].includes(h.k)&&v.length>=2&&v.length<=70&&
+      (v.length>4||!['address','code','bank','secret'].includes(h.k))&&!/^[\d\s]{1,6}$/.test(v)&&!headerKind(v)&&!dict.has(v))dict.set(v,h.k)
+   }
+ })
+ // Two adjoining lines can form one token in scans or a forced line break.
+ for(let i=1;i<doc.blocks.length;i++){
+  let left=doc.blocks[i-1],right=doc.blocks[i]
+  if(left.section!==right.section||left.page!==right.page||left.ref||right.ref||!left.text||!right.text||left.ocr!==right.ocr)continue
+  const a=left.text.slice(-80),b=right.text.slice(0,80)
+  if(/[。;；，,：:!?！]$/.test(a.trim()))continue
+  const spans=detect(a+b).filter(h=>h.a<a.length&&h.b>a.length&&['email','phone','id','tax','secret','money','bank','code'].includes(h.k))
+  for(const h of spans){
+   if(right.base.some(t=>t.a===0&&t.k===h.k))continue
+   if(left.base.some(t=>t.b===left.text.length)&&!(h.k==='secret'&&/^[a-zA-Z0-9_+=.-]{5,}$/.test(b.trim()))&&!(h.k==='email'&&/^[a-z0-9.-]+/i.test(b)))continue
+   left.base.push({...h,a:left.text.length-a.length+h.a,b:left.text.length,via:'跨行'})
+   right.base.push({...h,a:0,b:h.b-a.length,via:'跨行'})
+  }
+ }
+ // Index by first character to avoid testing every dictionary entry on every line.
+ const index=new Map()
+ for(const entry of dict){
+  const first=entry[0][0]
+  if(!index.has(first))index.set(first,[])
+  index.get(first).push(entry)
+ }
+ for(const b of doc.blocks){
+  const extra=[]
+  for(const ch of new Set(b.text))if(index.has(ch))extra.push(...literalHits(b.text,index.get(ch)))
+  b.base=combine([...b.base,...extra])
+  delete b.model
+ }
+}
+function replaceText(b,options){
+ let value=b.text
+ b.spans=b.hits.filter(h=>!options.ignored.has(h.id)).map(h=>({...h,replacement:options.style==='black'?'█'.repeat(Math.max(1,Math.min(120,[...h.value].length))):options.english?'['+(englishTags[h.k]||'Redacted')+' '+h.number+']':'〔'+(shortNames[h.k]||'隐藏')+h.number+'〕'}))
+ for(const h of [...b.spans].reverse())value=value.slice(0,h.a)+h.replacement+value.slice(h.b)
+ b.output=value
+}
+export function refresh(doc){
+ const {options}=doc
+ doc.hits=[]
+ const numbers={},values=new Map()
+ const custom=options.custom.map(v=>[v,'custom'])
+ doc.blocks.forEach((b,i)=>{
+   b.hits=combine([...b.base,...literalHits(b.text,custom)]).map(h=>{
+    const value=b.text.slice(h.a,h.b),key=h.k+'|'+normalize(value).replace(/\s/g,'')
+    if(!values.has(key)){numbers[h.k]=(numbers[h.k]||0)+1;values.set(key,numbers[h.k])}
+    return {...h,number:values.get(key),value,id:'b'+i+'-'+h.a+'-'+h.b+'-'+h.k,block:i,page:b.page,where:b.where}
+   })
+   doc.hits.push(...b.hits);replaceText(b,options)
+ })
+ doc.pages.forEach((pg,page)=>{
+   pg.visual.forEach((rect,i)=>doc.hits.push({page,rect,k:rect.k,id:'v'+page+'-'+i,value:categories[rect.k]+' '+(i+1),where:pg.label,via:'图像检测'}))
+   pg.manual.forEach((rect,i)=>doc.hits.push({page,rect,k:'manual',id:rect.id,value:'补充区域 '+(i+1),where:pg.label,via:'手动框选'}))
+ })
+ doc.total=doc.hits.filter(h=>!options.ignored.has(h.id)).length
+ return doc
+}
+export async function readFile(file,status=()=>{},ocr='auto'){
+ const ext=file.name.toLowerCase().split('.').pop()
+ if(!extensions.includes(ext))throw Error(['ppt','xls','doc','rtf','wps','et','dps','docm','xlsm','pptm'].includes(ext)?'请先另存为 DOCX、XLSX、PPTX 或 PDF':'暂不支持此格式，请转换为 PDF、PNG 或纯文本')
+ if(file.size>120000000)throw Error('文件超过 120 MB，请先拆分')
+ if(!file.size)throw Error('文件是空的')
+ const doc={ocr,name:file.name,kind:'',ext,pages:[],blocks:[],warnings:new Set(),options:{ignored:new Set(),custom:[],style:'tag',full:true}}
+ const data=new Uint8Array(await file.arrayBuffer())
+ status('正在读取文件')
+ if(office.includes(ext))await readOffice(doc,data,ext,status)
+ else if(texts.includes(ext))readText(doc,data,ext)
+ else await readVisual(doc,data,ext,status)
+ if(!doc.pages.length&&!doc.blocks.some(b=>b.text.trim()))throw Error('文件中没有可读取的内容')
+ doc.language=guessLanguage(doc.blocks)
+ doc.options.english=doc.language!=='cmn'&&(doc.language==='jpn'||!doc.blocks.some(b=>/\p{Script=Han}/u.test(b.text)))
+ if(doc.language!=='cmn')doc.warnings.add('quickCheck')
+ await recognize(doc,status)
+ status('正在核对敏感内容')
+ baseRules(doc)
+ return refresh(doc)
+}
+export async function exportDoc(doc){
+ refresh(doc)
+ const result=await doc.write(doc.options)
+ if(!result?.length)throw Error('生成文件失败')
+ return result
+}
+export async function exportZip(docs){
+ const map={}
+ for(let i=0;i<docs.length;i++){
+   map[(docs[i].options.english?'Redacted_':'脱敏_')+String(i+1).padStart(3,'0')+'.'+docs[i].ext]=await exportDoc(docs[i])
+ }
+ return zipSync(map,{level:0})
+}

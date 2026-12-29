@@ -1,0 +1,7 @@
+export npm_config_cache="$PWD/.build/npm-cache"
+export ELECTRON_CACHE="$PWD/.build/cache/electron"
+export electron_config_cache="$ELECTRON_CACHE"
+export ELECTRON_BUILDER_CACHE="$PWD/.build/cache/builder"
+export PIP_CACHE_DIR="$PWD/.build/pip-cache"
+export TMPDIR="$PWD/.build/tmp"
+mkdir -p "$TMPDIR" "$ELECTRON_CACHE" "$ELECTRON_BUILDER_CACHE"

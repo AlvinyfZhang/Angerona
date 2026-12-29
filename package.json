@@ -1,0 +1,45 @@
+{
+  "name": "angerona-local-redaction",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Angerona · Offline document redaction",
+  "author": "AlvinyfZhang",
+  "main": "app/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "electron .",
+    "test": "node --test test/*.test.mjs",
+    "pack": "node scripts/pack.mjs",
+    "icons": "node scripts/icons.mjs",
+    "test:ui": "node test/interface.mjs",
+    "check:release": "node scripts/verify-release.mjs"
+  },
+  "devDependencies": {
+    "@electron/asar": "3.4.1",
+    "@napi-rs/canvas": "1.2.1",
+    "chardet": "2.2.3",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.4",
+    "franc": "6.2.0",
+    "jsqr": "1.4.0",
+    "lucide-react": "1.96.0",
+    "onnxruntime-web": "1.24.3",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
+    "pdfmarkdown-ppocrv5-models": "1.0.0",
+    "playwright-core": "1.66.1",
+    "png-to-ico": "3.0.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0",
+    "utif": "3.1.0"
+  },
+  "productName": "Angerona",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AlvinyfZhang/Angerona.git"
+  }
+}
