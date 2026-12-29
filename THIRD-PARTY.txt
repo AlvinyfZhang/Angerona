@@ -1,9 +1,13 @@
 Angerona · 第三方组件及许可 / Third-party notices
 
 本软件不包含在线服务。以下地址只标明依赖和权重的来源，运行时不会访问。
-BERT Mini Chinese NER (INT8), TomatoMTL/bert-mini-finetuned-ner-chinese-onnx
-https://huggingface.co/TomatoMTL/bert-mini-finetuned-ner-chinese-onnx/tree/2e6990291be3ec0407ef0d559e8346893b8ff4e9
-Unmodified model_quantized.onnx and vocab.txt, Apache License 2.0.
+BERT Base Chinese NER (INT8 quantized), valiant9000/bert4ner-base-chinese-onnx (from shibing624/bert4ner-base-chinese)
+https://huggingface.co/valiant9000/bert4ner-base-chinese-onnx/tree/9a80e24ff86ef564fc1c8b63c5ac4e1d82cc9420
+https://huggingface.co/shibing624/bert4ner-base-chinese
+Apache License 2.0.
+Chinese Company Name NER (INT8), AxcLogo/chinese-company-name-ner
+https://huggingface.co/AxcLogo/chinese-company-name-ner/tree/4ebc7e4ee2f6203833066f13bc94e96edd40a363
+Unmodified model.onnx and tokenizer.json, Apache License 2.0.
 Multilingual entity recognizer, Davlan/bert-base-multilingual-cased-ner-hrl.
 Original model by David Ifeoluwa Adelani et al., distributed under the Academic Free License 3.0.
 Unmodified ONNX Community quantized model and vocabulary, renamed for packaging.
@@ -1763,7 +1767,7 @@ SOFTWARE.
    limitations under the License.
 
 
-===== ONNX Runtime Web / Common 1.24.3 =====
+===== ONNX Runtime Node 1.23.2 / Web & Common 1.24.3 =====
 MIT License
 
 Copyright (c) Microsoft Corporation

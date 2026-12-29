@@ -13,7 +13,7 @@ const testDir=fs.mkdtempSync(path.resolve('.build/verify-'))
 function verifyAsar(archive){
  const files=listPackage(archive)
  assert(!files.includes('/app/test.js'))
- assert.equal(JSON.parse(extractFile(archive,'package.json')).version,'1.1.0')
+ assert.equal(JSON.parse(extractFile(archive,'package.json')).version,'1.2.0')
  assert(files.includes('/app/messages.json'))
  assert.equal(JSON.parse(extractFile(archive,'package.json')).main,'app/main.cjs')
  const appFiles=fs.readdirSync('app',{recursive:true}).filter(f=>fs.statSync('app/'+f).isFile())
@@ -47,7 +47,7 @@ for(const name of dist){
    verifyAsar(dest+'/resources/app.asar')
    console.log('NSIS + embedded 7z + Windows PE architecture OK')
  }else{
-   const mounted=path.join(testDir,'disk')
+   const mounted=path.join(testDir,'disk-'+path.basename(name,'.dmg'))
    run('hdiutil',['verify',file],{stdio:'pipe'})
    fs.mkdirSync(mounted,{recursive:true})
    run('hdiutil',['attach','-nobrowse','-noautoopen','-readonly','-mountpoint',mounted,file])

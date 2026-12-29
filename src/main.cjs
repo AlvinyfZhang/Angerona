@@ -2,6 +2,7 @@ const {app,BrowserWindow,session,protocol,ipcMain,dialog,Menu}=require('electron
 const path=require('node:path')
 const fs=require('node:fs/promises')
 const messages=require('./messages.json')
+const {runNativeInfer,stopNativeEngine,beginSave,writeSaveChunk,endSave,validName}=require('./main-services.cjs')
 const languages=['en','zh-CN','zh-TW']
 let language='en'
 const text=key=>messages[key][languages.indexOf(language)]
@@ -41,7 +42,7 @@ function openApp(){
  if(!ses.protocol.isProtocolHandled('angerona'))ses.protocol.handle('angerona',async req=>{
   const file=new URL(req.url).pathname.slice(1)||'index.html'
   if(!/^[A-Za-z0-9_./-]+$/.test(file)||file.includes('..')||file.endsWith('.cjs'))return new Response(null,{status:403})
-  try{return new Response(await fs.readFile(path.join(__dirname,file)),{headers:{'Content-Type':(types[file.split('.').pop()]||'application/octet-stream')+'','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob: data:; frame-ancestors 'none'"}})}
+  try{return new Response(await fs.readFile(path.join(__dirname,file)),{headers:{'Content-Type':(types[file.split('.').pop()]||'application/octet-stream')+'','Cache-Control':'no-store','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob: data:; frame-ancestors 'none'"}})}
   catch{return new Response(null,{status:404})}
  })
  win=new BrowserWindow({title:text('title'),width:1370,height:892,minWidth:1020,minHeight:690,show:false,backgroundColor:'#f6f7f7',autoHideMenuBar:true,
@@ -79,8 +80,24 @@ if(primary)app.whenReady().then(async()=>{
    writes=writes.then(()=>fs.writeFile(file,value,{mode:0o600})).then(()=>true,()=>false)
    return writes
  })
+ ipcMain.handle('engine:infer',(event,type,arg)=>{
+  if(event.senderFrame?.url!==origin+'index.html')throw Error('Forbidden')
+  return runNativeInfer(__dirname,type,arg)
+ })
+ ipcMain.handle('save:begin',(event,name)=>{
+  if(event.senderFrame?.url!==origin+'index.html')return {status:'error'}
+  return beginSave(win,name,testing,text('saveTitle'))
+ })
+ ipcMain.handle('save:chunk',(event,token,chunk)=>{
+  if(event.senderFrame?.url!==origin+'index.html')return false
+  return writeSaveChunk(token,chunk)
+ })
+ ipcMain.handle('save:end',(event,token,commit)=>{
+  if(event.senderFrame?.url!==origin+'index.html')return 'error'
+  return endSave(token,commit)
+ })
  ipcMain.handle('save-copy',async (event,name,data)=>{
-  if(event.senderFrame?.url!==origin+'index.html'||!(data instanceof Uint8Array)||!/^(?:Redacted|脱敏|已遮蔽)[\d_-]*\.(docx|xlsx|pptx|txt|md|csv|tsv|log|pdf|png|zip)$/i.test(name))return 'error'
+  if(event.senderFrame?.url!==origin+'index.html'||!(data instanceof Uint8Array)||!validName.test(name))return 'error'
   const ext=name.split('.').pop()
   try{
    const choice=testing?{filePath:path.resolve('.build/output',name)}:await dialog.showSaveDialog(win,{title:text('saveTitle'),defaultPath:name,filters:[{name:ext.toUpperCase(),extensions:[ext]}]})
@@ -93,4 +110,5 @@ if(primary)app.whenReady().then(async()=>{
  openApp()
  app.on('activate',()=>{if(!win||win.isDestroyed())openApp();else bringForward()})
 })
+app.on('before-quit',stopNativeEngine)
 app.on('window-all-closed',()=>app.quit())

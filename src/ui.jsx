@@ -3,9 +3,9 @@ import {createRoot} from 'react-dom/client'
 import {Languages, AlertCircle, ArrowRight, BookOpen, Check, CheckCircle2, ChevronDown,ChevronRight,ChevronLeft,CircleHelp, CirclePlus, ClipboardPaste, CloudOff, Copy, Download, Eye, EyeOff, File as FileSymbol, FileCheck2, FileImage, FilePlus2, FileSliders,FileSpreadsheet, FileText, Files, FolderInput, Image, Info, ListChecks, LoaderCircle, LockKeyhole, Minus, MousePointer2, PanelLeftClose,PanelLeftOpen, Plus, Presentation, RotateCcw, ScanLine, ScanText, Search, ShieldCheck, SquareDashedMousePointer, Trash2, Undo2, X, ZoomIn, ZoomOut} from 'lucide-react'
 import {Locale,useStrings,translator,languages} from './i18n.jsx'
 import {ocrList,languageName} from './multilingual.mjs'
-import {readFile,exportDoc,exportZip,extensions,refresh} from './document.mjs'
+import {readFile,exportDoc,exportZip,exportZipStream,extensions,uploadExtensions,expandArchive,MAX_BATCH_FILES,refresh} from './document.mjs'
 import {pageRects} from './visual.mjs'
-import {disposeWorker} from './bridge.mjs'
+import {cancelWork,disposeWorker} from './bridge.mjs'
 import mark from '../build/angerona-ui.png'
 const demo=[
  '数字化服务合作备忘录','合同编号：AN-2026-013','',
@@ -69,7 +69,7 @@ function Sidebar({items,selected,select,remove,reset,pick,paste,onZip,zipping}){
  return <aside className="sidebar"><div className="addBox"><button className="primary" onClick={pick}><Plus/>{t('addFiles')}</button><button className="iconBtn" title={t('pasteText')} onClick={paste}><ClipboardPaste/></button></div>
  <div className="rowHeader"><b>{t('fileList')} · {items.length}</b><button className="subtle" onClick={reset} title={t('clearHint')}>{t('clear')}</button></div>
  <div className="queue">{items.map(i=><div key={i.id} className={'queueItem '+(i.id===selected?'on':'')} role="button" tabIndex={0} onClick={()=>select(i.id)} onKeyDown={e=>e.key==='Enter'&&select(i.id)}>
- <FileIcon name={i.file.name}/><div><div className="filename" title={i.file.name}>{i.file.name}</div><small>{i.doc?<><CheckCircle2 size={12}/>{t('selected',i.doc.total)}</>:i.error?<span className="danger">{t('readFail')}</span>:<><LoaderCircle className="spin" size={12}/>{t(i.status)}</>}</small></div>
+ <FileIcon name={i.file.name}/><div><div className="filename" title={i.file.archivePath||i.file.name}>{i.file.archivePath||i.file.name}</div><small>{i.doc?<><CheckCircle2 size={12}/>{t('selected',i.doc.total)}</>:i.error?<span className="danger">{t('readFail')}</span>:<><LoaderCircle className="spin" size={12}/>{t(i.status)}</>}</small></div>
  <button className="remove" title={t('removeThis')} onClick={e=>{e.stopPropagation();remove(i.id)}}><X size={14}/></button></div>)}</div>
  <div className="sideBottom">{items.length>1&&<button className="secondary" disabled={!ready||zipping||items.some(i=>!i.doc&&!i.error)} onClick={onZip}><Files/>{t('batch')} · {ready}</button>}
  <p><LockKeyhole size={13}/>{t('clearOnQuit')}</p></div>
@@ -81,7 +81,7 @@ function OriginalText({b,after,options,focus,active}){
  for(const h of b.hits){
    parts.push(b.text.slice(i,h.a))
    const masked=!options.ignored.has(h.id)
-   const str=after&&masked?b.spans.find(s=>s.id===h.id)?.replacement:h.value
+   const str=after&&masked?(b.spanMap?b.spanMap.get(h.id):b.spans.find(s=>s.id===h.id)?.replacement):h.value
    parts.push(<mark data-hit={h.id} key={h.id} className={(masked?(after?'replaced':'highlight'):'kept')+(active===h.id?' focused':'')} title={t(h.k)+' · '+t(h.via)} onClick={()=>focus(h)}>{str}</mark>)
    i=h.b
  }
@@ -173,16 +173,16 @@ function Inspector({doc,after,active,focus,changed,custom,setCustom,save,saving,
   return <div className="result" key={k}><div className="resultHead">
   <CheckBox checked={count===hits.length} partial={count>0&&count<hits.length} onChange={v=>choose(hits,v)} label={t(k)}/>
   <button onClick={()=>{setExpanded(expanded===k?'':k);setLimit(120)}}><span>{t(k)}</span><span className="count">{count===hits.length?count:count+'/'+hits.length}</span>{expanded===k?<ChevronDown size={15}/>:<ChevronRight size={15}/>}</button>
-  </div>{expanded===k&&<div className="matches">{hits.slice(0,limit).map(h=><div key={h.id} data-row={h.id} className={'match '+(active===h.id?'current':'')}>
+  </div>{expanded===k&&<div className="matches">{hits.slice(0,limit).map((h,idx)=><div key={h.id} data-row={h.id} className={'match '+(active===h.id?'current':'')}>
    <CheckBox checked={!doc.options.ignored.has(h.id)} onChange={v=>choose([h],v)} label={t('pick',t(h.where))}/>
-   <button onClick={()=>rowClick(h)}><span>{after&&!doc.options.ignored.has(h.id)&&!h.rect?t(h.k)+' '+h.number:h.rect?t(h.k)+' '+(hits.indexOf(h)+1):h.value}</span><small>{t(h.where)} · {t(h.via)}</small></button>
+   <button onClick={()=>rowClick(h)}><span>{after&&!doc.options.ignored.has(h.id)&&!h.rect?t(h.k)+' '+h.number:h.rect?t(h.k)+' '+(idx+1):h.value}</span><small>{t(h.where)} · {t(h.via)}</small></button>
    {k==='manual'&&<button className="tiny" title={t('dropMask')} onClick={()=>{doc.pages[h.page].manual=doc.pages[h.page].manual.filter(r=>r.id!==h.id);changed()}}><X size={14}/></button>}
   </div>)}{hits.length>limit&&<button className="more" onClick={()=>setLimit(limit+120)}>{t('more')}</button>}</div>}</div>
  })}
  </div>
  <div className="custom"><b>{t('terms')}</b><small>{t('thisFile')}</small>
  <div><textarea rows="1" value={custom} placeholder={t('termHint')} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();add()}}} onChange={e=>setCustom(e.target.value)}/><button className="iconBtn" title={t('addTerm')} disabled={!custom.trim()} onClick={add}><Plus/></button></div>
- {!!manual.length&&<div className="tags">{manual.map((s,i)=><button key={s} className={!doc.blocks.some(b=>b.text.includes(s))?'missing':''} onClick={()=>{manual.splice(i,1);changed()}}><span>{after?t('term',i+1):s}{!doc.blocks.some(b=>b.text.includes(s))?' · '+t('unmatched'):''}</span><X size={12}/></button>)}</div>}
+ {!!manual.length&&<div className="tags">{manual.map((s,i)=>{const ok=doc.hits.some(h=>h.k==='custom'&&h.value===s);return <button key={s} className={!ok?'missing':''} onClick={()=>{manual.splice(i,1);changed()}}><span>{after?t('term',i+1):s}{!ok?' · '+t('unmatched'):''}</span><X size={12}/></button>})}</div>}
  </div>
  <div className="export">{doc.total===0&&<p className="noRedaction">{t('emptyExport')}</p>}<button className="primary" onClick={save} disabled={saving}>{saving?<LoaderCircle className="spin"/>:<Download/>}{t('export')} <small>{doc.ext.toUpperCase()}</small></button>
  <button className="warning" onClick={openHelp}><Info size={13}/>{t('check')}</button>
@@ -224,7 +224,7 @@ function Modal({mode,close,add}){
  {mode==='paste'?<><textarea autoFocus className="pasted" placeholder={t('pasteHint')} value={value} onChange={e=>setValue(e.target.value)}/><button className="primary" disabled={!value.trim()} onClick={()=>{close();add([new File([value],t('pasted'))])}}>{t('start')}</button></>:<div className="help">
  {['1','2','3','4'].map(n=><React.Fragment key={n}><h4>{t('step'+n)}</h4><p>{t('guide'+n)}</p>{n==='1'&&<p>{t('ocrInfo')}</p>}</React.Fragment>)}
  <p>{t('guide5')}</p><h4>{t('privacy')}</h4><p>{t('privacyNote')}</p>
- <div className="about"><img src={mark} alt=""/><div><b>{t('brand')} 1.1.0</b><p>{t('myth')}</p></div></div></div>}
+ <div className="about"><img src={mark} alt=""/><div><b>{t('brand')} 1.2.0</b><p>{t('myth')}</p></div></div></div>}
  </section></div>
 }
 function App(){
@@ -255,18 +255,36 @@ function App(){
    }
   }finally{busy.current=false}
  }
- function add(files){
+ async function add(files){
   setToast('')
-  const list=Array.from(files)
-  if(!list.length)return
-  const batch=list.map(file=>({id:++counter.current,file,ocr,status:'waiting'}))
-  queue.current.push(...batch);select(batch[0].id);update();collapse(false);pump()
+  const rawList=Array.from(files)
+  if(!rawList.length)return
+  const expanded=[];let skippedArchive=0,truncated=false
+  const cap=Math.max(0,MAX_BATCH_FILES-queue.current.length)
+  if(!cap){notify(t('batchLimit',MAX_BATCH_FILES));return}
+  for(const file of rawList){
+   if(expanded.length>=cap){truncated=true;break}
+   if(file.name.toLowerCase().endsWith('.zip')){
+    try{
+     const res=await expandArchive(file,extensions,cap-expanded.length)
+     expanded.push(...res.files);skippedArchive+=res.skipped
+    }catch(e){
+     expanded.push({__archiveError:e.message||'压缩包读取失败',file})
+    }
+   }else expanded.push(file)
+  }
+  if(!expanded.length){notify(t('archiveEmpty'));return}
+  const batch=expanded.slice(0,cap).map(item=>item.__archiveError?{id:++counter.current,file:item.file,ocr,status:'waiting',error:item.__archiveError}:{id:++counter.current,file:item,ocr,status:'waiting'})
+  queue.current.push(...batch);select(batch[0].id);update();collapse(false)
+  if(truncated)notify(t('batchLimit',MAX_BATCH_FILES))
+  else if(skippedArchive>0)notify(t('archiveSkipped',skippedArchive))
+  pump()
  }
  function reset(){queue.current=[];disposeWorker();update();select(null);setToast('')}
  function remove(id){
-  if(busy.current&&queue.current.find(i=>!i.doc&&!i.error)?.id===id)disposeWorker()
+  if(busy.current&&queue.current.find(i=>!i.doc&&!i.error)?.id===id)cancelWork()
   queue.current=queue.current.filter(i=>i.id!==id)
-  if(!queue.current.length)disposeWorker()
+  if(!queue.current.length)cancelWork()
   update()
  }
  function pick(){input.current.click()}
@@ -276,9 +294,33 @@ function App(){
   const date=new Date()
   setSaving(true)
   try{
-   const data=all?await exportZip(docs):await exportDoc(docs[0])
    const name=({en:'Redacted_', 'zh-CN':'脱敏_', 'zh-TW':'已遮蔽_'})[language]+[date.getFullYear(),date.getMonth()+1,date.getDate()].map(v=>String(v).padStart(2,'0')).join('')+'_'+[date.getHours(),date.getMinutes(),date.getSeconds()].map(v=>String(v).padStart(2,'0')).join('')+'.'+(all?'zip':docs[0].ext)
-   const result=await window.angerona.save(name,data)
+   let result
+   if(all&&typeof window.angerona.saveBegin==='function'){
+    const start=await window.angerona.saveBegin(name)
+    if(start.status!=='ok')result=start.status
+    else{
+     try{
+      await exportZipStream(docs,chunk=>window.angerona.saveChunk(start.token,chunk))
+      result=await window.angerona.saveEnd(start.token,true)
+     }catch(err){await window.angerona.saveEnd(start.token,false);throw err}
+    }
+   }else{
+    const data=all?await exportZip(docs):await exportDoc(docs[0])
+    if(data.length>16*1024*1024&&typeof window.angerona.saveBegin==='function'){
+     const start=await window.angerona.saveBegin(name)
+     if(start.status!=='ok')result=start.status
+     else{
+      try{
+       const step=4*1024*1024
+       for(let off=0;off<data.length;off+=step){
+        if(!await window.angerona.saveChunk(start.token,data.subarray(off,Math.min(data.length,off+step))))throw Error('写入失败')
+       }
+       result=await window.angerona.saveEnd(start.token,true)
+      }catch(err){await window.angerona.saveEnd(start.token,false);throw err}
+     }
+    }else result=await window.angerona.save(name,data)
+   }
    if(result==='ok')notify((docs.length===1?t('savedOne'):t('saved',docs.length))+(all&&docs.length<items.length?' · '+t('skipped',items.length-docs.length):''))
    else if(result==='exists')notify(t('protect'))
    else if(result!=='cancel')notify(t('saveError'))
@@ -288,10 +330,10 @@ function App(){
  const paste=()=>setModal('paste'),openHelp=()=>setModal('help')
  return <Locale.Provider value={language}><div className="app" onDragOver={e=>{e.preventDefault();if(e.dataTransfer.types.includes('Files'))setDrag(true)}} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}} onDrop={e=>{e.preventDefault();setDrag(false);add(e.dataTransfer.files)}}>
  <Header onHelp={openHelp} {...{language,changeLanguage,ocr,setOCR}}/>
- <input ref={input} type="file" multiple hidden accept={extensions.map(s=>'.'+s).join(',')} onChange={e=>{add(e.target.files);e.target.value=''}}/>
+ <input ref={input} type="file" multiple hidden accept={uploadExtensions.map(s=>'.'+s).join(',')} onChange={e=>{add(e.target.files);e.target.value=''}}/>
  {!current?<Welcome {...{pick,add,paste}}/>:<div className="body">
  {!collapsed&&<Sidebar {...{items,selected:current.id,select,remove,reset,pick,paste,onZip:()=>save(true),zipping:saving}}/>}
- <div className="editor"><div className="filenameBar"><button className="iconBtn" title={collapsed?t('expandFiles'):t('collapseFiles')} onClick={()=>collapse(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button><span className="divider"/><b>{current.file.name}</b><small>{humanSize(current.file.size)}</small>
+ <div className="editor"><div className="filenameBar"><button className="iconBtn" title={collapsed?t('expandFiles'):t('collapseFiles')} onClick={()=>collapse(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button><span className="divider"/><b>{current.file.archivePath||current.file.name}</b><small>{humanSize(current.file.size)}</small>
  {current.doc&&<small className="langMeta" title={t('langSource')}>{t('langSource')} · {languageName(current.doc.language,language)||t('unknown')}</small>}
  {current.doc&&<span className="ready"><CheckCircle2 size={14}/>{t('ready')}</span>}</div>
  <div className="split">{current.doc?<Review key={current.id} {...{doc:current.doc,changed:()=>{refresh(current.doc);update()},save:()=>save(),saving,openHelp}}/>:<div className="loading">

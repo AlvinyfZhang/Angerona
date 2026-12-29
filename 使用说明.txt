@@ -1,4 +1,4 @@
-Angerona 1.1.0  |  Offline document redaction
+Angerona 1.2.0  |  Offline document redaction
 
 One installer per operating system and CPU architecture. Interface languages and OCR resources are included. No account, runtime download or internet connection is needed.
 
@@ -7,11 +7,11 @@ Install the Windows x64 or ARM64 setup file for your processor. On macOS 13 or n
 1. Choose English, 简体中文 or 繁體中文 in the top-right language menu. This setting is saved. Changing it leaves the document, selections and masks intact.
 2. Leave OCR language on Auto-detect or choose a specific language or script before importing. This choice is independent of the interface. Reopen the original to retry OCR. The language estimate is only a hint.
 3. Drop files, paste text or try the sample agreement. Check categories, deselect false matches and add exact terms. Review every page and embedded image. Draw masks over missed content, or cover a whole page if necessary.
-4. Export a new copy or ZIP. Each file must be 120 MB or less. PDFs become image-only PDFs. Images become PNG or multipage PDF. Editable Office exports remove metadata, revisions, hidden sheets, comments and complex objects. Formulas become cached values or placeholders. Digital signatures will not be valid on the new copy.
+4. Export a new copy or ZIP. Each file must be 1 GB or less, up to 100 files at once (ZIP archives are automatically unpacked safely). PDFs become image-only PDFs. Images become PNG or multipage PDF. Editable Office exports remove metadata, revisions, hidden sheets, comments and complex objects. Formulas become cached values or placeholders. Digital signatures will not be valid on the new copy.
 5. Inspect the exported file before sharing it. The detectors may miss information, especially handwriting, poorly scanned text, rare scripts and implicit confidential terms. The bundled models do not cover every language equally. This tool cannot guarantee anonymity.
 
 中文使用说明
-Angerona 1.1.0（安格罗娜）　｜　本地文件脱敏
+Angerona 1.2.0（安格罗娜）　｜　本地文件脱敏
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 一、选择安装包
@@ -46,7 +46,7 @@ Angerona 1.1.0（安格罗娜）　｜　本地文件脱敏
 • PDF 支持文字页、扫描页以及两者混排。按页面尺寸渲染并重建为图片型 PDF，不保留原始文字层、批注、附件、链接或原始属性。不可再按原文搜索，体积可能增加。表单、数字签名、图层等可能不再显示或失效。脱敏件不能代替签署原件。
 • PNG、JPEG、WebP、BMP、AVIF、单页 TIFF 输出静态 PNG。多页 TIFF 输出图片型 PDF。超大图片可能等比缩小，动图只处理单帧。HEIC、旧版 DOC / XLS / PPT、宏文档及加密文件请先在本机转换为支持的格式。
 • TXT、MD、CSV、TSV、LOG 支持常见 UTF-8、带字节序标记的 UTF-16、GB18030 文本，输出 UTF-8。CSV 与 TSV 会规范引号，并把疑似公式内容当作文本。
-• 单文件不超过 120 MB。PDF 最多 250 页，TIFF 最多 150 页。超大图、文档解压后过大、文本或单元格过多时请拆分。OCR 使用本机 CPU，大批扫描件需要较长时间。
+• 单文件最大支持 1 GB，最多同时导入 100 个文件，支持直接上传 ZIP 压缩包（自动安全解包其中受支持的文件，含最多 2 层嵌套压缩包）。PDF 最多 500 页，TIFF 最多 300 页。超大图、文档解压后过大、文本或单元格过多时请拆分。推理优先使用本机多线程原生 ONNX Runtime 加速，并自动兼容回退至 WebAssembly。
 
 五、识别范围和保密注意事项
 

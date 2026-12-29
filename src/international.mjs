@@ -1,3 +1,4 @@
+import {validIBAN} from './validators.mjs'
 // Keep offsets in the source string. Only normalize lookup keys.
 const labels={
  person:'full name|name|contact|contact person|signatory|signed by|representative|legal representative|customer name|nom|nom complet|nom et prénom|prénom et nom|signataire|nombre|nombre completo|representante|titular|nome|nome completo|nome e cognome|kontaktnamn|ansprechpartner|vollständiger name|vorname und nachname|naam|volledige naam|nazwa kontaktu|imię i nazwisko|nume|jméno|jméno a příjmení|namn|nimi|navn|ad soyad|ad soyadı|ονοματεπώνυμο|όνομα|имя|фио|ф.и.о.|фамилия имя отчество|контактное лицо|представитель|піб|ім’я|име|име и презиме|аты-жөні|الاسم|الإسم|اسم|الاسم الكامل|اسم العميل|اسم المسؤول|اسم الموظف|الممثل القانوني|نام|نام و نام خانوادگی|پورا نام|שם|שם מלא|איש קשר|नाम|पूरा नाम|संपर्क व्यक्ति|ग्राहक का नाम|নাম|পুরো নাম|பெயர்|పేరు|ಹೆಸರು|പേര്|ਨਾਮ|નામ|නම|ชื่อ|ชื่อ-นามสกุล|ชื่อผู้ติดต่อ|ชื่อเต็ม|họ và tên|họ tên|người liên hệ|tên|nama|nama lengkap|nama penuh|pangalan|pangalan ng kliyente|lebitso|jina|jina kamili|orukọ|氏名|お名前|担当者|担当者名|連絡先担当者|代表取締役|署名者|성명|이름|담당자|대표자|聯絡人|聯繫人|負責人|簽署人|簽約代表|法定代表人姓名',
@@ -27,34 +28,32 @@ export function internationalHits(s){
   if(b>a)out.push({k,a,b,via:'多语言规则'})
  }
  // Limit field values to a single line or cell. Never normalize original offsets.
- for(const m of s.matchAll(/(?:^|[\t|;；\n]| {2,})([^:：=\n\t;；|]{1,65})\s*[:：=]\s*([^|;；\n\t]{1,180}?)(?= {2,}[^ :：]{1,24}[:：=]|$|[\n\t|;；])/gu)){
+ for(const m of s.matchAll(/(?:^|[\t|;；\n,，]| {2,})([^:：=\n\t;；|,，]{1,50})\s*[:：=]\s*([^|;；\n\t]{1,180}?)(?=[,，]\s*[^,，:：=\n\t]{1,28}[:：=]| {2,}[^ :：]{1,24}[:：=]|$|[\n\t|;；])/gu)){
   const k=internationalField(m[1])
-  if(!k&&/^[\p{L}\p{M} ][\p{L}\p{M} .'-]{0,35}$/u.test(m[1])&&!/\p{Script=Han}/u.test(m[1])&&m[2].trim().length>=2&&!/^\/\//.test(m[2])){
-    const a=m.index+m[0].lastIndexOf(m[2])
-    add('field',a,a+m[2].length)
-    continue
-  }
   if(!k||/^[\u3400-\u9fff]+$/.test(m[1])&&!/[銀單約帳額號統項機報聯負簽稱證應徵業資絡貿術戶體郵]/.test(m[1]))continue
   let value=m[2].trimEnd()
-  if(k==='person'||k==='org')value=value.split(/[,，]\s*(?=[^,，]{1,24}[:：=])/u)[0]
   const a=m.index+m[0].lastIndexOf(m[2])
+  if(k==='email'){
+   const em=value.match(/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,22}/)
+   if(em){add('email',a+em.index,a+em.index+em[0].length);continue}
+  }
   add(k,a,a+value.length)
  }
- const matches=(k,re)=>{for(const m of s.matchAll(re))add(k,m.index,m.index+m[0].length)}
- matches('email',/[\p{L}\p{M}\p{Nd}._%+-]{1,90}@[\p{L}\p{M}\p{Nd}.-]+\.[\p{L}\p{M}]{2,22}/gu)
- matches('phone',/(?<!\p{Nd})\+\p{Nd}{1,3}(?:[\s.()\-‐‑]{0,3}\p{Nd}){6,14}(?!\p{Nd})/gu)
+ const matches=(k,re,check)=>{for(const m of s.matchAll(re))if(!check||check(m[0],m.index))add(k,m.index,m.index+m[0].length)}
+ matches('email',/(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,22}(?![A-Za-z0-9-])/g)
+ matches('phone',/(?<!\p{Nd})\+\p{Nd}{1,3}(?:[\s.()\-‐‑]{0,2}\p{Nd}){6,14}(?!\p{Nd})/gu)
  matches('phone',/(?<!\p{Nd})\p{Nd}{1,3}[ -]\p{Nd}{2,4}[ -]\p{Nd}{3,4}[ -]\p{Nd}{4}(?!\p{Nd})/gu)
  matches('phone',/(?<![\p{L}\p{Nd}])(?:\(\p{Nd}{2,4}\)|\p{Nd}{3})[ .-]?\p{Nd}{3,4}[ .-]\p{Nd}{4}(?!\p{Nd})/gu)
  matches('id',/(?<![\p{L}\p{N}])\p{Nd}{3}-\p{Nd}{2}-\p{Nd}{4}(?!\p{Nd})/gu)
- matches('bank',/\b[A-Z]{2}\d\d(?:[ -]?[\dA-Z]){11,30}\b/g)
- matches('money',/(?:\p{Sc}|\b(?:EUR|USD|GBP|CHF|CAD|AUD|INR|CNY|BRL|JPY|KRW|MXN|TRY|RUB|PLN|AED|SAR|HKD|ZAR|EGP|SEK|NOK|DKK|SGD|THB|PHP|IDR|ILS|NGN|VND|PKR|TWD|COP|NZD|MYR|BDT)\b)\s*[+-]?\p{Nd}+(?:[.,'’٬٫\u00a0\u202f ]\p{Nd}+)*/giu)
+ matches('bank',/\b[A-Z]{2}\d\d(?:[ -]?[\dA-Z]){11,30}\b/g,v=>validIBAN(v))
+ matches('money',/(?:\p{Sc}|\b(?:EUR|USD|GBP|CHF|CAD|AUD|INR|CNY|BRL|JPY|KRW|MXN|TRY|RUB|PLN|AED|SAR|HKD|ZAR|EGP|SEK|NOK|DKK|SGD|THB|PHP|IDR|ILS|NGN|VND|PKR|TWD|COP|NZD|MYR|BDT)\b)\s*[+-]?\p{Nd}+(?:[.,'’٬٫\u00a0\u202f ]\p{Nd}+)*(?:\s*[kKmMbB](?![A-Za-z]))?/giu)
  matches('money',/\p{Nd}+(?:[.,'’٬٫\u00a0\u202f ]\p{Nd}+)*\s*(?:\p{Sc}|USD|EUR|JPY|INR|CNY|GBP|AED|BRL|KRW|руб(?:ля|лей)?\.?|грн\.?|دولار|جنيه|ريال|درهم|تومان|रुपये|บาท|đồng|円|원|圓)/giu)
  matches('ratio',/\p{Nd}+(?:[.,٫]\p{Nd}+)?\s*[%‰٪]/gu)
  matches('date',/(?<!\p{Nd})\p{Nd}{1,2}[.\/-]\p{Nd}{1,2}[.\/-]\p{Nd}{4}(?!\p{Nd})/gu)
  matches('network',/(?:https?|ftp):\/\/[^\s<>"'，。；、）)]+/giu)
  matches('code',/(?:№|Nº)\s*[\p{L}\p{N}_/-]{3,45}/gu)
  matches('org',/(?:株式会社|合同会社|有限会社|주식회사)[\p{L}\p{N}・ー＆&]{2,35}/gu)
- matches('org',/\b[A-ZÀ-ÖØ-Þ][\p{L}\p{M}0-9&'.-]+(?:\s+[\p{Lu}][\p{L}\p{M}0-9&'.-]+){0,5}\s+(?:GmbH|AG|SAS|SARL|S\.A\.|S\.L\.|S\.p\.A\.|B\.V\.|Ltd\.?|Limited|LLC|Inc\.?|S\.r\.l\.|Pty Ltd|Ltda\.?)(?!\p{L})/gu)
+ matches('org',/\b[A-ZÀ-ÖØ-Þ][\p{L}\p{M}0-9&'.-]{0,30}(?:\s+[\p{Lu}][\p{L}\p{M}0-9&'.-]{0,30}){0,5}\s+(?:GmbH|AG|SAS|SARL|S\.A\.|S\.L\.|S\.p\.A\.|B\.V\.|Ltd\.?|Limited|LLC|Inc\.?|S\.r\.l\.|Pty Ltd|Ltda\.?)(?!\p{L})/gu)
  return out
 }
 export const englishTags={person:'Name',org:'Company',address:'Address',phone:'Phone',email:'Email',id:'ID',tax:'Tax ID',bank:'Account',money:'Amount',ratio:'Rate',code:'Reference',project:'Project',date:'Date',business:'Terms',secret:'Secret',network:'URL',custom:'Redacted'}

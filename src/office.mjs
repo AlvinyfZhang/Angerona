@@ -8,7 +8,10 @@ const children=(el,name)=>Array.from(el.children).filter(n=>n.localName===name)
 const attr=(el,key)=>Array.from(el.attributes).find(a=>a.localName===key)?.value||''
 function ancestor(n,name){while(n?.parentElement){n=n.parentElement;if(n.localName===name)return n}}
 function readXML(bytes){
- const s=enc.decode(bytes)
+ let s
+ if(bytes[0]===0xff&&bytes[1]===0xfe)s=new TextDecoder('utf-16le').decode(bytes)
+ else if(bytes[0]===0xfe&&bytes[1]===0xff)s=new TextDecoder('utf-16be').decode(bytes)
+ else s=enc.decode(bytes)
  if(/<!DOCTYPE|<!ENTITY/i.test(s))throw Error('文件含外部实体声明，无法安全读取')
  const xml=new DOMParser().parseFromString(s,'application/xml')
  if(xml.querySelector('parsererror'))throw Error('Office 文档结构损坏')
@@ -23,20 +26,21 @@ function openZip(data){
  let total=0,count=0
  const seen=new Set()
  return unzipSync(data,{filter:f=>{
-  if((total+=f.originalSize)>360000000||f.originalSize>90000000||++count>10000)throw Error('文件解压后过大，请拆分处理')
+  if((total+=f.originalSize)>1610612736||f.originalSize>536870912||++count>50000)throw Error('文件解压后过大，请拆分处理')
   if(f.name.includes('..')||f.name.startsWith('/')||f.name.includes('\\')||seen.has(f.name)||f.name==='__proto__')throw Error('Office 包含异常路径')
   seen.add(f.name)
   return !f.name.endsWith('/')
  }})
 }
 function allowed(name,kind){
- if(name==='[Content_Types].xml'||name==='_rels/.rels')return true
- if(/\/_rels\/[^/]+\.rels$/.test(name))return allowed(name.replace('/_rels/','/').slice(0,-5),kind)
- if(!name.startsWith(({docx:'word',pptx:'ppt',xlsx:'xl'})[kind]+'/'))return false
- if(/^[a-z]+\/(?:theme\/theme\d+\.xml|media\/[^/]+\.(?:png|jpe?g|bmp|webp|gif|tiff?|emf|wmf|svg))$/i.test(name))return true
- if(kind==='docx')return /^word\/(?:document|header\d*|footer\d*|styles|numbering|footnotes|endnotes|fontTable|settings|webSettings)\.xml$/.test(name)
- if(kind==='pptx')return /^ppt\/(?:presentation|presProps|tableStyles|slideLayouts\/slideLayout\d+|slideMasters\/slideMaster\d+|slides\/slide\d+)\.xml$/.test(name)
- return /^xl\/(?:workbook|styles|worksheets\/sheet\d+|drawings\/drawing\d+)\.xml$/.test(name)
+ const low=name.toLowerCase()
+ if(low==='[content_types].xml'||low==='_rels/.rels')return true
+ if(/\/_rels\/[^/]+\.rels$/.test(low))return allowed(name.replace(/\/_rels\//i,'/').slice(0,-5),kind)
+ if(!low.startsWith(({docx:'word',pptx:'ppt',xlsx:'xl'})[kind]+'/'))return false
+ if(/^[a-z]+\/(?:theme\/theme\d+\.xml|media\/[^/]+\.(?:png|jpe?g|bmp|webp|gif|tiff?|emf|wmf|svg))$/i.test(low))return true
+ if(kind==='docx')return /^word\/(?:document|header\d*|footer\d*|styles|numbering|footnotes|endnotes|fonttable|settings|websettings)\.xml$/.test(low)
+ if(kind==='pptx')return /^ppt\/(?:presentation|presprops|tablestyles|slidelayouts\/slidelayout\d+|slidemasters\/slidemaster\d+|slides\/slide\d+)\.xml$/.test(low)
+ return /^xl\/(?:workbook|styles|worksheets\/sheet\d+|drawings\/drawing\d+)\.xml$/.test(low)
 }
 function resolveTarget(name,t){
  const base=name.split('/').slice(0,-2)
@@ -109,31 +113,59 @@ function paragraphBlocks(doc,xml,section){
 export function applyHeaders(rows){
  const columns=new Map()
  for(const row of rows){
-   const kinds=row.map(cell=>cell.length===1?headerKind(cell[0].text):null)
-   let populated=kinds.filter(Boolean).length
-   if(populated>=2&&populated>=row.length*.6){
+   const kinds=row.map(cell=>cell?.length===1?headerKind(cell[0].text):null)
+   const nonEmpty=row.filter(c=>c?.length).length
+   const populated=kinds.filter(Boolean).length
+   if(populated>=2&&populated>=nonEmpty*.6){
     columns.clear();kinds.forEach((k,i)=>{if(k)columns.set(i,k)});continue
    }
-   if(populated===1&&row.filter(c=>c.length).length===1){const i=kinds.findIndex(Boolean);columns.set(i,kinds[i]);continue}
+   if(populated===1&&nonEmpty===1){const i=kinds.findIndex(Boolean);columns.set(i,kinds[i]);continue}
    row.forEach((cell,i)=>{
-     if(kinds[i])return
+     if(!cell||kinds[i])return
      const kind=kinds[i-1]||columns.get(i)
      if(kind)for(const block of cell)block.hint=kind
    })
  }
 }
-function xlsxBlocks(doc,xml,section,strings){
- const hidden=[]
- for(const col of all(xml,'col'))if(/^(1|true)$/.test(attr(col,'hidden')))hidden.push([+attr(col,'min'),+attr(col,'max')])
+const DATE_FMTS=new Set([14,15,16,17,18,19,20,21,22,27,28,29,30,31,32,33,34,35,36,45,46,47,50,51,52,53,54,55,56,57,58])
+const MONEY_FMTS=new Set([5,6,7,8,41,42,43,44])
+const PCT_FMTS=new Set([9,10])
+function parseXlsxStyles(xml){
+ const custom=new Map(),styles=[]
+ if(!xml)return styles
+ for(const nf of all(xml,'numFmt'))custom.set(Number(attr(nf,'numFmtId')),attr(nf,'formatCode'))
+ const xfs=all(xml,'cellXfs')[0]
+ if(!xfs)return styles
+ for(const xf of children(xfs,'xf')){
+  const id=Number(attr(xf,'numFmtId'))
+  let kind=''
+  if(DATE_FMTS.has(id))kind='date'
+  else if(MONEY_FMTS.has(id))kind='money'
+  else if(PCT_FMTS.has(id))kind='ratio'
+  else if(custom.has(id)){
+   const code=custom.get(id).replace(/"[^"]*"|\[[^\]]*\]/g,'')
+   if(/[¥￥$€£]|RMB|USD|EUR|元/.test(custom.get(id)))kind='money'
+   else if(/%/.test(code))kind='ratio'
+   else if(/[yY]{2,4}|[mM]{1,2}[\/-][dD]{1,2}|年.*月/.test(code))kind='date'
+  }
+  styles.push(kind)
+ }
+ return styles
+}
+const colNum=ref=>[...ref.replace(/\d/g,'')].reduce((sum,ch)=>sum*26+ch.charCodeAt(0)-64,0)
+function xlsxBlocks(doc,xml,section,strings,cellStyles=[]){
+ const hiddenCols=[],hiddenRows=new Set()
+ for(const col of all(xml,'col'))if(/^(1|true)$/.test(attr(col,'hidden')))hiddenCols.push([+attr(col,'min'),+attr(col,'max')])
  const rows=[]
  for(const row of all(xml,'row')){
-  if(/^(1|true)$/.test(attr(row,'hidden'))){row.remove();continue}
+  const rNum=Number(attr(row,'r'))||0
+  if(/^(1|true)$/.test(attr(row,'hidden'))){if(rNum)hiddenRows.add(rNum);row.remove();continue}
   const cells=[]
   for(const c of children(row,'c')){
-    const ref=attr(c,'r'),type=attr(c,'t')
-    const col=[...ref.replace(/\d/g,'')].reduce((sum,ch)=>sum*26+ch.charCodeAt(0)-64,0)||cells.length+1
+    const ref=attr(c,'r'),type=attr(c,'t'),styleIdx=Number(attr(c,'s'))
+    const col=colNum(ref)||cells.length+1
     if(col>16384)throw Error('工作表列号异常')
-    if(hidden.some(([l,r])=>col>=l&&col<=r)){c.remove();continue}
+    if(hiddenCols.some(([l,r])=>col>=l&&col<=r)){c.remove();continue}
     let text=children(c,'v')[0]?.textContent||''
     if(type==='s')text=strings[Number(text)]||''
     if(type==='inlineStr')text=all(c,'t').filter(t=>!ancestor(t,'rPh')).map(n=>n.textContent).join('')
@@ -143,10 +175,23 @@ function xlsxBlocks(doc,xml,section,strings){
     for(const key of ['cm','vm','ph'])c.removeAttribute(key)
     if(!text){c.removeAttribute('t');continue}
     const block={text,section,where:section+' · '+ref,cell:c,ref,numeric,styleType:type}
+    if(numeric&&!Number.isNaN(Number(text))&&cellStyles[styleIdx])block.hint=cellStyles[styleIdx]
     doc.blocks.push(block)
     cells[col-1]=[block]
   }
   if(cells.length)rows.push(cells)
+ }
+ if(hiddenRows.size||hiddenCols.length){
+  for(const mc of all(xml,'mergeCell')){
+   const parts=attr(mc,'ref').split(':')
+   if(parts.length!==2)continue
+   const r1=Number(parts[0].replace(/\D/g,'')),r2=Number(parts[1].replace(/\D/g,''))
+   const c1=colNum(parts[0]),c2=colNum(parts[1])
+   let drop=false
+   for(let r=r1;r<=r2&&!drop;r++)if(hiddenRows.has(r))drop=true
+   if(!drop&&hiddenCols.some(([l,r])=>c1<=r&&c2>=l))drop=true
+   if(drop)mc.remove()
+  }
  }
  applyHeaders(rows)
 }
@@ -193,26 +238,34 @@ function description(path){
 export async function readOffice(doc,data,kind,status){
  doc.kind='office'
  const raw=openZip(data),xmls=new Map(),pics=new Map(),hidden=new Set(),sheets=new Map()
- if(!raw['[Content_Types].xml']||!raw['_rels/.rels']||!raw[({docx:'word/document.xml',pptx:'ppt/presentation.xml',xlsx:'xl/workbook.xml'})[kind]])throw Error('不是支持的 Office 文件')
+ const byLower=new Map(Object.keys(raw).map(k=>[k.toLowerCase(),k]))
+ const findPart=p=>raw[p]?p:byLower.get(p.toLowerCase())
+ const ctPath=findPart('[Content_Types].xml'),rootRel=findPart('_rels/.rels')
+ const entryPart=findPart(({docx:'word/document.xml',pptx:'ppt/presentation.xml',xlsx:'xl/workbook.xml'})[kind])
+ if(!ctPath||!rootRel||!entryPart)throw Error('不是支持的 Office 文件')
  let strings=[]
- if(raw['xl/sharedStrings.xml'])strings=all(readXML(raw['xl/sharedStrings.xml']),'si').map(si=>all(si,'t').filter(t=>!ancestor(t,'rPh')).map(t=>t.textContent).join(''))
+ const ssPath=findPart('xl/sharedStrings.xml')
+ if(ssPath)strings=all(readXML(raw[ssPath]),'si').map(si=>all(si,'t').filter(t=>!ancestor(t,'rPh')).map(t=>t.textContent).join(''))
  const kept=new Set(Object.keys(raw).filter(name=>allowed(name,kind)))
- for(const name of kept)if(!name.includes('/media/'))xmls.set(name,readXML(raw[name]))
+ const keptLower=new Map([...kept].map(k=>[k.toLowerCase(),k]))
+ for(const name of kept)if(!/\/media\//i.test(name))xmls.set(name,readXML(raw[name]))
+ const cellStyles=kind==='xlsx'?parseXlsxStyles(xmls.get(keptLower.get('xl/styles.xml'))):[]
  const rels=new Map()
- for(const [name,xml] of xmls)if(name.endsWith('.rels')){
-  const map=new Map();rels.set(name,map)
+ for(const [name,xml] of xmls)if(name.toLowerCase().endsWith('.rels')){
+  const map=new Map();rels.set(name.toLowerCase(),map)
   for(const r of all(xml,'Relationship')){
-    const file=resolveTarget(name,attr(r,'Target'))
-    if(!kept.has(file)||attr(r,'TargetMode').toLowerCase()==='external'||/hyperlink|externalLink|oleObject|attachedTemplate/.test(attr(r,'Type'))){r.remove();continue}
+    const rawTarget=resolveTarget(name,attr(r,'Target'))
+    const file=kept.has(rawTarget)?rawTarget:keptLower.get(rawTarget.toLowerCase())
+    if(!file||attr(r,'TargetMode').toLowerCase()==='external'||/hyperlink|externalLink|oleObject|attachedTemplate/.test(attr(r,'Type'))){r.remove();continue}
     map.set(attr(r,'Id'),{file,r})
   }
  }
  for(const name of kept){
-  if(kind==='pptx'&&name.match(/^ppt\/slides\/slide\d+\.xml$/)&&/^(0|false)$/.test(attr(xmls.get(name).documentElement,'show')))hidden.add(name)
+  if(kind==='pptx'&&/^ppt\/slides\/slide\d+\.xml$/i.test(name)&&/^(0|false)$/.test(attr(xmls.get(name).documentElement,'show')))hidden.add(name)
  }
  if(kind==='xlsx'||kind==='pptx'){
-   const root=kind==='xlsx'?'xl/workbook.xml':'ppt/presentation.xml', main=xmls.get(root)
-   const map=rels.get(root.replace('/','/_rels/')+'.rels')
+   const root=entryPart,main=xmls.get(root)
+   const map=rels.get(root.replace('/','/_rels/').toLowerCase()+'.rels')
    let total=0
    for(const el of all(main,kind==='xlsx'?'sheet':'sldId')){
      const id=el.getAttribute('r:id')||[...el.attributes].find(a=>a.localName==='id'&&a.prefix)?.value
@@ -225,35 +278,36 @@ export async function readOffice(doc,data,kind,status){
    if(!total)throw Error('没有可处理的可见页面')
    if(kind==='xlsx'){
     for(const view of all(main,'workbookView')){view.setAttribute('activeTab','0');view.setAttribute('firstSheet','0')}
-    for(const p of kept)if(/^xl\/worksheets\//.test(p)&&!p.endsWith('.rels')&&!sheets.has(p))hidden.add(p)
+    for(const p of kept)if(/^xl\/worksheets\//i.test(p)&&!p.toLowerCase().endsWith('.rels')&&!sheets.has(p))hidden.add(p)
    }
  }
- const reachable=new Set(['[Content_Types].xml'])
+ const reachable=new Set([ctPath])
  function visit(name){
    if(reachable.has(name)||hidden.has(name))return
-   reachable.add(name)
-   const rel=name?name.replace(/([^/]+)$/,'_rels/$1.rels'):'_rels/.rels'
-   if(!rels.has(rel))return
-   reachable.add(rel)
-   for(const {file,r} of rels.get(rel).values()){
+   if(name)reachable.add(name)
+   const relKey=(name?name.replace(/([^/]+)$/,'_rels/$1.rels'):'_rels/.rels').toLowerCase()
+   const relReal=keptLower.get(relKey)
+   if(!rels.has(relKey)||!relReal)return
+   reachable.add(relReal)
+   for(const {file,r} of rels.get(relKey).values()){
     if(hidden.has(file)){r.remove();continue}
     visit(file)
    }
  }
  visit('')
  for(const p of kept)if(!reachable.has(p)){kept.delete(p);xmls.delete(p)}
- const ct=xmls.get('[Content_Types].xml')
+ const ct=xmls.get(ctPath)
  const mediaNames=new Map()
- for(const o of all(ct,'Override'))if(!kept.has(attr(o,'PartName').slice(1)))o.remove()
+ for(const o of all(ct,'Override'))if(!keptLower.has(attr(o,'PartName').slice(1).toLowerCase()))o.remove()
  for(const d of all(ct,'Default'))if(/vbaProject|macroEnabled|oleObject|activeX/i.test(attr(d,'ContentType')))d.remove()
  let imageNumber=0
  for(const path of [...kept].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))){
-   if(path.endsWith('.rels')||path==='[Content_Types].xml')continue
-   if(path.includes('/media/')){
+   if(path.toLowerCase().endsWith('.rels')||path===ctPath)continue
+   if(/\/media\//i.test(path)){
      const ext=path.split('.').pop().toLowerCase()
      status('正在检查内嵌图片 '+(++imageNumber))
      let pageIndex
-     if(!['svg','emf','wmf','tif','tiff'].includes(ext)){
+     if(!['svg','emf','wmf'].includes(ext)){
       try{pageIndex=await embeddedImage(doc,raw[path],ext,status,'内嵌图片 '+imageNumber)}catch(e){if(e.message==='已取消')throw e}
      }
      if(pageIndex===undefined)doc.warnings.add('无法读取的图片或矢量图已替换为空白')
@@ -262,7 +316,7 @@ export async function readOffice(doc,data,kind,status){
      mediaNames.set(path,newPath)
      {
        const node=ct.createElementNS(ct.documentElement.namespaceURI,'Override')
-       for(const old of all(ct,'Override'))if(attr(old,'PartName')==='/'+path)old.remove()
+       for(const old of all(ct,'Override'))if(attr(old,'PartName').toLowerCase()==='/'+path.toLowerCase())old.remove()
        node.setAttribute('PartName','/'+newPath);node.setAttribute('ContentType',mime);ct.documentElement.appendChild(node)
      }
      pics.set(newPath,{pageIndex,mime})
@@ -270,15 +324,19 @@ export async function readOffice(doc,data,kind,status){
    }
    const xml=xmls.get(path)
    cleanXML(xml)
-   if(/^xl\/worksheets\//.test(path))xlsxBlocks(doc,xml,sheets.get(path),strings)
+   if(/^xl\/worksheets\//i.test(path))xlsxBlocks(doc,xml,sheets.get(path),strings,cellStyles)
    else paragraphBlocks(doc,xml,sheets.get(path)||description(path))
  }
- for(const [relName,targets] of rels)for(const {file,r} of targets.values()){
-    if(!mediaNames.has(file)||!kept.has(relName))continue
+ for(const [relKey,targets] of rels){
+  const relName=keptLower.get(relKey)
+  if(!relName||!kept.has(relName))continue
+  for(const {file,r} of targets.values()){
+    if(!mediaNames.has(file))continue
     const owner=relName.split('/').slice(0,-2)
     const dest=mediaNames.get(file).split('/')
-    while(owner.length&&owner[0]===dest[0]){owner.shift();dest.shift()}
+    while(owner.length&&owner[0].toLowerCase()===dest[0].toLowerCase()){owner.shift();dest.shift()}
     r.setAttribute('Target','../'.repeat(owner.length)+dest.join('/'))
+  }
  }
  if(Object.keys(raw).some(p=>/charts|embeddings|diagrams|pivot|activex/i.test(p)))doc.warnings.add('图表、嵌入对象与数据连接已移除')
  if(hidden.size)doc.warnings.add('隐藏工作表或幻灯片已移除')

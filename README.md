@@ -14,10 +14,10 @@ Angerona helps you prepare a reviewable copy of a contract, memo or proposal on 
 
 | System | Installer |
 | --- | --- |
-| macOS 13+ · Apple silicon | [Apple silicon DMG](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.1.0/Angerona-1.1.0-macOS-AppleSilicon.dmg) |
-| macOS 13+ · Intel | [Intel DMG](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.1.0/Angerona-1.1.0-macOS-Intel.dmg) |
-| Windows 10/11 · Intel or AMD | [x64 installer](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.1.0/Angerona-1.1.0-Windows-x64-Setup.exe) |
-| Windows 11 · ARM | [ARM64 installer](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.1.0/Angerona-1.1.0-Windows-arm64-Setup.exe) |
+| macOS 13+ · Apple silicon | [Apple silicon DMG](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.2.0/Angerona-1.2.0-macOS-AppleSilicon.dmg) |
+| macOS 13+ · Intel | [Intel DMG](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.2.0/Angerona-1.2.0-macOS-Intel.dmg) |
+| Windows 10/11 · Intel or AMD | [x64 installer](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.2.0/Angerona-1.2.0-Windows-x64-Setup.exe) |
+| Windows 11 · ARM | [ARM64 installer](https://github.com/AlvinyfZhang/Angerona/releases/download/v1.2.0/Angerona-1.2.0-Windows-arm64-Setup.exe) |
 
 ## What the export retains
 
@@ -27,6 +27,7 @@ Angerona helps you prepare a reviewable copy of a contract, memo or proposal on 
 | PDF, including scanned or mixed pages | Fresh image-only PDF at the same page dimensions. The original text layer, attachments and annotations are omitted. |
 | PNG, JPEG, WebP, BMP, AVIF, TIFF | Flattened PNG, or PDF for multipage TIFF. |
 | TXT, MD, CSV, TSV, LOG | UTF-8 text. CSV and TSV quoting is normalized. |
+| ZIP archives | Unpacks supported documents (including nested ZIPs up to depth 2) safely into the review queue. |
 
 Existing files are never overwritten. Exports are separate files with neutral names. The app offers numbered placeholders, black bars, editable match lists, manual image masks and ZIP export. Digital signatures on the original do not carry over.
 
@@ -34,7 +35,7 @@ Existing files are never overwritten. Exports are separate files with neutral na
 
 The interface language, estimated text language and image OCR setting are independent. Unicode text is accepted without a language allowlist. OCR includes PP-OCRv5, Tesseract data for 124 language and variant entries, 37 script entries, and orientation detection. These entries overlap and include historical and vertical variants. See the [pinned inventory](models/ocr-manifest.json).
 
-Detection uses pattern matching, multilingual field names, an offline Chinese entity model and a multilingual BERT entity model. Coverage varies. In particular, short text, mixed scripts, handwriting and faint stamps may be misread. Unsupported scripts and unnamed commercial terms may require manual masking. Select an OCR language or writing system and reimport to retry. Automated redaction cannot guarantee anonymity. File limits include 120 MB per file, 250 pages per PDF and 150 pages per TIFF.
+Detection uses pattern matching with mathematical validation (ID, USCC, Luhn, IBAN), multilingual field names, a 12-layer Chinese BERT entity model, a Chinese company/alias NER model, and a multilingual BERT entity model, accelerated via native multi-threaded ONNX Runtime with WebAssembly fallback. Coverage varies. In particular, short text, mixed scripts, handwriting and faint stamps may be misread. Unsupported scripts and unnamed commercial terms may require manual masking. Select an OCR language or writing system and reimport to retry. Automated redaction cannot guarantee anonymity. File limits include 1 GB per file, up to 100 files per batch, 500 pages per PDF and 300 pages per TIFF.
 
 The renderer uses an in-memory session, disallows external navigation and restricts network requests to packaged resources. The application does not save a substitution map. Operating system backups, synced folders and clipboard history are controlled separately.
 
